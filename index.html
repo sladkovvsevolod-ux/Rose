@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASCII Белая Роза</title>
+<style>
+  html,body{margin:0;height:100%;background:#050505;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;}
+  canvas{display:block;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+let W, H;
+
+function resize(){
+  W = canvas.width = Math.floor(window.innerWidth * DPR);
+  H = canvas.height = Math.floor(window.innerHeight * DPR);
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+const points = [];
+
+const ROSE_Y = 0.9;
+const PETALS = 5;
+const PETAL_POINTS = 40;
+
+for (let layer = 0; layer < 3; layer++) {
+  const layerScale = 0.35 + layer * 0.25;
+  for (let p = 0; p < PETALS; p++) {
+    const angleOffset = (p / PETALS) * Math.PI * 2 + layer * 0.4;
+    for (let i = 0; i < PETAL_POINTS; i++) {
+      const t = i / PETAL_POINTS;
+      const angle = angleOffset + t * Math.PI * 0.6;
+      const r = layerScale * (0.6 + 0.4 * Math.sin(t * Math.PI));
+      const x = Math.cos(angle) * r;
+      const z = Math.sin(angle) * r;
+      const y = ROSE_Y + 0.25 * Math.cos(t * Math.PI) - layer * 0.08;
+
+      const shade = 200 + Math.floor(Math.random() * 55);
+      const color = `rgb(${shade},${shade},${shade})`;
+      const ch = ['*','+','•','❀','✿'][Math.floor(Math.random()*5)];
+
+      points.push({x, y, z, color, ch});
+    }
+  }
+}
+
+for (let y = -1.2; y < 0.6; y += 0.03) {
+  points.push({
+    x: Math.sin(y * 5) * 0.05,
+    y,
+    z: Math.cos(y * 3) * 0.05,
+    color: '#3ba55d',
+    ch: '|'
+  });
+}
+
+for (let leaf = 0; leaf < 2; leaf++) {
+  const side = leaf === 0 ? 1 : -1;
+  const baseY = -0.3 - leaf * 0.3;
+  for (let i = 0; i < 30; i++) {
+    const t = i / 30;
+    const x = side * t * 0.6;
+    const y = baseY + Math.sin(t * Math.PI) * 0.25;
+    const z = Math.cos(t * Math.PI) * 0.1;
+    const shade = 120 + Math.floor(t * 80);
+    points.push({
+      x, y, z,
+      color: `rgb(40,${shade},70)`,
+      ch: ['/','\\','~','•'][Math.floor(Math.random()*4)]
+    });
+  }
+}
+
+let startTime = performance.now();
+const APPEAR_DURATION = 3000;
+const ROT_SPEED = 0.0007;
+
+points.forEach(p => p.delay = Math.random() * APPEAR_DURATION);
+
+let lastFrame = 0;
+
+function render(now){
+  requestAnimationFrame(render);
+
+  if (now - lastFrame < 33) return;
+  lastFrame = now;
+
+  const t = now - startTime;
+  ctx.clearRect(0, 0, W, H);
+
+  const angle = t * ROT_SPEED;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const scale = Math.min(W, H) * 0.32;
+  const cx = W / 2, cy = H / 2 + H * 0.05;
+
+  const visible = [];
+  for (const p of points) {
+    if (t < p.delay) continue;
+    const rx = p.x * cos - p.z * sin;
+    const rz = p.x * sin + p.z * cos;
+    visible.push({ ...p, rx, rz });
+  }
+  visible.sort((a, b) => a.rz - b.rz);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `${13 * DPR}px monospace`;
+
+  for (const p of visible) {
+    const perspective = 1 / (1 - p.rz * 0.3);
+    const sx = cx + p.rx * scale * perspective;
+    const sy = cy - p.y * scale * perspective;
+    const alpha = Math.min(1, (t - p.delay) / 500);
+
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.ch, sx, sy);
+  }
+  ctx.globalAlpha = 1;
+}
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
